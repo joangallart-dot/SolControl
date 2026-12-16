@@ -1,0 +1,10 @@
+services:
+  solcontrol_app:
+    build: .
+    container_name: solcontrol_app
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - .:/app
+    environment:
+      - TZ=Europe/Madrid
