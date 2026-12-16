@@ -1,0 +1,361 @@
+### 2. `templates/dispositivos.html` completo
+
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SolControl - Consumo de Dispositivos</title>
+    <style>
+        :root {
+            --bg-color: #0b111e;
+            --card-bg: #192237;
+            --card-border: #334466;
+            --text-color: #f8fafc;
+            --text-dim: #cbd5e1;
+            --accent-color: #ff9900;
+            --box-bg: #111827;
+            --power-color: #00aaff;
+            --temp-color: #ffcc00;
+            --pill-bg: rgba(255, 153, 0, 0.14);
+            --on-color: #00ff66;
+            --off-color: #ff4d4f;
+        }
+        [data-theme="light"] {
+            --bg-color: #f4f6f9;
+            --card-bg: #ffffff;
+            --card-border: #cbd5e1;
+            --text-color: #1e293b;
+            --text-dim: #475569;
+            --accent-color: #d35400;
+            --box-bg: #f8fafc;
+            --power-color: #0284c7;
+            --temp-color: #d97706;
+            --pill-bg: rgba(211, 84, 0, 0.12);
+            --on-color: #15803d;
+            --off-color: #dc2626;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+            background: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 15px;
+            transition: background 0.25s, color 0.25s;
+        }
+        .top-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--card-bg);
+            border: 2px solid var(--accent-color);
+            border-radius: 8px;
+            padding: 12px 15px;
+            margin-bottom: 15px;
+            gap: 10px;
+        }
+        h1 { margin: 0; font-size: 1.25rem; color: var(--accent-color); }
+        button {
+            background: var(--box-bg);
+            color: var(--text-color);
+            border: 1px solid var(--card-border);
+            padding: 8px 14px;
+            border-radius: 5px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+        button:hover { border-color: var(--accent-color); }
+        button:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+        }
+        button.primary {
+            background: var(--accent-color);
+            color: #000;
+            border-color: var(--accent-color);
+        }
+        .smartlife-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+            gap: 15px;
+        }
+        .sl-card {
+            background: var(--card-bg);
+            border: 2px solid var(--card-border);
+            border-radius: 14px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+        }
+        .sl-card.activo {
+            border-color: var(--on-color);
+        }
+        .sl-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .sl-icon-wrap {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            background: var(--pill-bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            border: 1px solid var(--accent-color);
+        }
+        .sl-status {
+            font-size: 0.72rem;
+            font-weight: bold;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: var(--box-bg);
+            color: var(--text-dim);
+            border: 1px solid var(--card-border);
+        }
+        .sl-status.online {
+            color: var(--on-color);
+            border-color: var(--on-color);
+        }
+        .sl-header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .sl-name {
+            font-size: 1rem;
+            font-weight: bold;
+            color: var(--text-color);
+        }
+        .btn-switch {
+            padding: 5px 10px;
+            font-size: 0.75rem;
+            border-radius: 999px;
+            border: 1px solid var(--card-border);
+            background: var(--box-bg);
+            color: var(--text-dim);
+            font-weight: 800;
+            white-space: nowrap;
+        }
+        .btn-switch.is-on {
+            border-color: var(--on-color);
+            color: var(--on-color);
+        }
+        .btn-switch.is-off {
+            border-color: var(--off-color);
+            color: var(--off-color);
+        }
+        .sl-power-box {
+            background: var(--box-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 10px 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+        }
+        .sl-power-label {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            font-weight: bold;
+        }
+        .sl-power-val {
+            font-size: 1.35rem;
+            font-weight: 900;
+            color: var(--power-color);
+        }
+        .sl-power-val.temp {
+            color: var(--temp-color);
+        }
+        .sl-footer {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.76rem;
+            color: var(--text-dim);
+        }
+    </style>
+</head>
+<body data-theme="dark">
+    <div class="top-bar">
+        <h1>🔌 Consumo de Dispositivos (SmartLife)</h1>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button onclick="window.location.href='/estadisticas'">📊 Estadísticas</button>
+            <button onclick="toggleTheme()">🌓 Tema</button>
+            <button class="primary" onclick="window.location.href='/'">⬅ Panel Principal</button>
+        </div>
+    </div>
+
+    <div class="smartlife-grid" id="grid-dispositivos"></div>
+
+    <script>
+        const DISPOSITIVOS_BASE = [
+            { id: "luz_sofa", nombre: "Luz sofa", icono: "🛋️", tipo: "interruptor" },
+            { id: "luz_cocina", nombre: "Luz cocina", icono: "🍳", tipo: "interruptor" },
+            { id: "luz_chimenea", nombre: "Luz chimenea", icono: "🪵", tipo: "interruptor" },
+            { id: "luz_comedor", nombre: "Luz comedor", icono: "🍽️", tipo: "interruptor" },
+            { id: "ordenador", nombre: "Ordenador", icono: "💻", tipo: "consumo", confirmar_apagar: true },
+            { id: "nevera", nombre: "Nevera", icono: "🧊", tipo: "consumo", confirmar_apagar: true },
+            { id: "termo", nombre: "Termo", icono: "🔥", tipo: "consumo" },
+            { id: "bomba_agua", nombre: "Bomba de agua", icono: "💧", tipo: "consumo" },
+            { id: "piscina", nombre: "Piscina", icono: "🏊", tipo: "consumo" },
+            { id: "cascada", nombre: "Cascada", icono: "🌊", tipo: "consumo" },
+            { id: "rack", nombre: "Rack", icono: "🖥️", tipo: "consumo", confirmar_apagar: true },
+            { id: "vhf", nombre: "VHF", icono: "📻", tipo: "consumo" },
+            { id: "calefactor", nombre: "Calefactor", icono: "♨️", tipo: "temperatura" },
+            { id: "porche", nombre: "Porche", icono: "🌿", tipo: "consumo" },
+            { id: "aquaservice", nombre: "Aquaservice", icono: "🚰", tipo: "consumo" },
+            { id: "ventilador_1", nombre: "Ventilador 1", icono: "🌀", tipo: "consumo" },
+            { id: "ventilador_2", nombre: "Ventilador 2", icono: "🌀", tipo: "consumo" }
+        ];
+
+        const ocupados = new Set();
+        let peticionEnCurso = false;
+
+        window.addEventListener("DOMContentLoaded", () => {
+            document.body.setAttribute("data-theme", localStorage.getItem("solcontrol_theme") || "dark");
+            renderizarDispositivos(DISPOSITIVOS_BASE);
+            cargarDispositivos();
+            setInterval(() => {
+                if (!document.hidden) cargarDispositivos();
+            }, 5000);
+        });
+
+        function toggleTheme() {
+            const actual = document.body.getAttribute("data-theme");
+            const sig = actual === "dark" ? "light" : "dark";
+            document.body.setAttribute("data-theme", sig);
+            localStorage.setItem("solcontrol_theme", sig);
+        }
+
+        function renderizarDispositivos(lista) {
+            const grid = document.getElementById("grid-dispositivos");
+            grid.innerHTML = lista.map(d => {
+                const esInterruptor = d.tipo === "interruptor";
+                const esTemp = d.tipo === "temperatura";
+                const etiqueta = d.etiqueta || (esTemp ? "TEMPERATURA" : "CONSUMO");
+                const unidad = d.unidad || (esTemp ? "°C" : "W");
+                const valorNum = (d.valor !== null && d.valor !== undefined) ? d.valor : d.potencia_w;
+                const tieneValor = (valorNum !== null && valorNum !== undefined);
+                const valorTexto = tieneValor ? `${Number(valorNum).toFixed(1)} ${unidad}` : `-- ${unidad}`;
+
+                const pieEtiqueta = d.pie_etiqueta || (esTemp ? "Consigna" : "Energía acumulada");
+                let pieValor = d.pie_valor;
+                if (!pieValor) {
+                    if (esTemp) {
+                        pieValor = "-- °C";
+                    } else {
+                        pieValor = (d.kwh !== null && d.kwh !== undefined)
+                            ? `${Number(d.kwh).toFixed(2)} kWh`
+                            : "-- kWh";
+                    }
+                }
+
+                const estadoTexto = d.estado || "Cargando...";
+                const esOnline = estadoTexto.toLowerCase() === "online";
+                const estaOcupado = ocupados.has(d.id);
+                const puedeControlar = Boolean(d.controlable) && esOnline && !estaOcupado;
+                const estaEncendido = d.encendido === true;
+
+                let textoBoton = "—";
+                let claseBoton = "";
+                if (estaOcupado) {
+                    textoBoton = "Enviando...";
+                } else if (d.encendido === true) {
+                    textoBoton = "⚡ ON";
+                    claseBoton = "is-on";
+                } else if (d.encendido === false) {
+                    textoBoton = "⏻ OFF";
+                    claseBoton = "is-off";
+                }
+
+                const siguienteEstado = !estaEncendido;
+                const requiereConfirmacion = !siguienteEstado && Boolean(d.confirmar_apagar);
+
+                const bloqueMedidor = esInterruptor ? "" : `
+                    <div class="sl-power-box">
+                        <span class="sl-power-label">${etiqueta}</span>
+                        <span class="sl-power-val ${esTemp ? "temp" : ""}">${valorTexto}</span>
+                    </div>
+                    <div class="sl-footer">
+                        <span>${pieEtiqueta}</span>
+                        <strong>${pieValor}</strong>
+                    </div>
+                `;
+
+                return `
+                    <div class="sl-card ${esOnline ? "activo" : ""}" id="sl-${d.id}">
+                        <div class="sl-top">
+                            <div class="sl-icon-wrap">${d.icono}</div>
+                            <span class="sl-status ${esOnline ? "online" : ""}">${estadoTexto}</span>
+                        </div>
+                        <div class="sl-header-row">
+                            <div class="sl-name">${d.nombre}</div>
+                            <button
+                                type="button"
+                                class="btn-switch ${claseBoton}"
+                                ${puedeControlar ? "" : "disabled"}
+                                onclick="alternarInterruptor('${d.id}', '${d.nombre.replace(/'/g, "\\'")}', ${siguienteEstado}, ${requiereConfirmacion})"
+                            >${textoBoton}</button>
+                        </div>
+                        ${bloqueMedidor}
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function alternarInterruptor(devId, nombre, encender, requiereConfirmacion) {
+            if (requiereConfirmacion) {
+                const ok = confirm(`¿Seguro que deseas apagar "${nombre}"?`);
+                if (!ok) return;
+            }
+
+            ocupados.add(devId);
+            fetch(`/api/dispositivos/${encodeURIComponent(devId)}/interruptor`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ encendido: encender })
+            })
+                .then(r => r.json().then(body => ({ status: r.status, body })))
+                .then(({ status, body }) => {
+                    if (status >= 400 || !body.ok) {
+                        alert(`No se pudo cambiar el estado de ${nombre}: ${body.error || "Error desconocido"}`);
+                    }
+                    cargarDispositivos(true);
+                })
+                .catch(err => {
+                    console.error("Error cambiando interruptor:", err);
+                    alert(`Error de red al cambiar el estado de ${nombre}`);
+                })
+                .finally(() => {
+                    ocupados.delete(devId);
+                });
+        }
+
+        function cargarDispositivos(forzar = false) {
+            if (peticionEnCurso && !forzar) return;
+            peticionEnCurso = true;
+            fetch("/api/dispositivos")
+                .then(r => r.json())
+                .then(data => {
+                    if (data && Array.isArray(data.dispositivos) && data.dispositivos.length > 0) {
+                        renderizarDispositivos(data.dispositivos);
+                    }
+                })
+                .catch(err => console.error("Error cargando /api/dispositivos:", err))
+                .finally(() => {
+                    peticionEnCurso = false;
+                });
+        }
+    </script>
+</body>
+</html>

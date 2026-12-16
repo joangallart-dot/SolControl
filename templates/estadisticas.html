@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SolControl - Estadísticas</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/hammerjs/2.0.8/hammer.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-zoom/2.0.1/chartjs-plugin-zoom.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #0b111e;
+            --card-bg: #192237;
+            --card-border: #334466;
+            --text-color: #f8fafc;
+            --text-dim: #cbd5e1;
+            --accent-color: #ff9900;
+            --btn-bg: #111827;
+        }
+        [data-theme="light"] {
+            --bg-color: #f4f6f9;
+            --card-bg: #ffffff;
+            --card-border: #cbd5e1;
+            --text-color: #1e293b;
+            --text-dim: #475569;
+            --accent-color: #d35400;
+            --btn-bg: #f1f5f9;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+            background: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 15px;
+            transition: background 0.25s, color 0.25s;
+        }
+        .top-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--card-bg);
+            border: 2px solid var(--accent-color);
+            border-radius: 8px;
+            padding: 12px 15px;
+            margin-bottom: 15px;
+            gap: 10px;
+        }
+        h1 { margin: 0; font-size: 1.25rem; color: var(--accent-color); }
+        .tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+        button {
+            background: var(--btn-bg);
+            color: var(--text-color);
+            border: 1px solid var(--card-border);
+            padding: 8px 14px;
+            border-radius: 5px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: background 0.2s, color 0.2s, border-color 0.2s;
+        }
+        button:hover {
+            border-color: var(--accent-color);
+        }
+        button.active, button.primary {
+            background: var(--accent-color);
+            color: #000;
+            border-color: var(--accent-color);
+        }
+        .time-nav-row {
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .side-nav-btn {
+            height: 100%;
+            min-height: 54px;
+            padding: 10px 14px;
+            font-size: 0.9rem;
+            background: var(--card-bg);
+            border: 2px solid var(--accent-color);
+            color: var(--accent-color);
+        }
+        .rango-banner {
+            text-align: center;
+            font-weight: bold;
+            font-size: 1rem;
+            padding: 10px;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 6px;
+        }
+        .charts-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        .chart-card {
+            background: var(--card-bg);
+            border-radius: 8px;
+            padding: 12px;
+            transition: background 0.25s, border-color 0.25s;
+        }
+        .chart-card.oculto {
+            display: none;
+        }
+        .chart-card.ampliada {
+            padding: 16px;
+        }
+        .chart-card.ampliada .chart-box {
+            height: 62vh;
+            min-height: 360px;
+        }
+        .chart-header {
+            font-weight: bold;
+            font-size: 0.9rem;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .chart-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .hint-text {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+        }
+        .btn-zoom-card {
+            background: var(--btn-bg);
+            color: var(--text-color);
+            border: 1px solid var(--card-border);
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .chart-card.ampliada .btn-zoom-card {
+            background: var(--accent-color);
+            color: #000;
+            border-color: var(--accent-color);
+        }
+        .chart-stage {
+            display: grid;
+            grid-template-columns: 36px 1fr 36px;
+            align-items: center;
+            gap: 8px;
+        }
+        .chart-side-btn {
+            width: 36px;
+            height: 100%;
+            min-height: 140px;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            font-weight: 900;
+            background: var(--btn-bg);
+            color: var(--text-color);
+            border: 1px solid var(--card-border);
+            border-radius: 6px;
+        }
+        .chart-side-btn:hover {
+            border-color: var(--accent-color);
+            color: var(--accent-color);
+        }
+        .chart-box {
+            position: relative;
+            width: 100%;
+            height: 260px;
+            touch-action: pan-y;
+        }
+        @media (max-width: 640px) {
+            .chart-stage {
+                grid-template-columns: 30px 1fr 30px;
+                gap: 5px;
+            }
+            .chart-side-btn {
+                width: 30px;
+                font-size: 0.9rem;
+            }
+        }
+    </style>
+</head>
+<body data-theme="dark">
+    <div class="top-bar">
+        <h1>📊 Estadísticas SolControl</h1>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="btn-restaurar-todas" onclick="restaurarGraficas()" style="display:none;">↙ Mostrar Todas</button>
+            <button onclick="resetearZoom()">🔍 Reset Zoom</button>
+            <button onclick="window.location.href='/dispositivos'">🔌 Dispositivos</button>
+            <button onclick="toggleTheme()">🌓 Tema</button>
+            <button class="primary" onclick="window.location.href='/'">⬅ Panel Principal</button>
+        </div>
+    </div>
+
+    <div class="tabs">
+        <button id="tab-diario" class="active" onclick="seleccionarPeriodo('diario')">Diario</button>
+        <button id="tab-semanal" onclick="seleccionarPeriodo('semanal')">Semanal</button>
+        <button id="tab-mensual" onclick="seleccionarPeriodo('mensual')">Mensual</button>
+        <button id="tab-anual" onclick="seleccionarPeriodo('anual')">Anual</button>
+    </div>
+
+    <div class="time-nav-row">
+        <button class="side-nav-btn" onclick="desplazarTiempo(-1)">◀ Anterior</button>
+        <div class="rango-banner" id="rango-texto">Cargando...</div>
+        <button class="side-nav-btn" onclick="desplazarTiempo(1)">Siguiente ▶</button>
+    </div>
+
+    <div class="charts-stack" id="contenedor-graficas">
+        <div class="chart-card" id="card-solar-red" data-key="solarRed" data-accent="#00ff66" style="border: 2px solid #00ff66;">
+            <div class="chart-header" style="color: #00ff66;">
+                <span id="titulo-solar-red">☀️+🔌 SOLAR AUTOCONSUMIDA + RED (ÁREA APILADA) Y CONSUMO CASA (LÍNEA) (W)</span>
+                <div class="chart-controls">
+                    <span class="hint-text">Doble toque/clic o botón para agrandar</span>
+                    <button type="button" class="btn-zoom-card" id="btn-card-solar-red" onclick="alternarAmpliar('card-solar-red')">⛶ Agrandar</button>
+                </div>
+            </div>
+            <div class="chart-stage">
+                <button type="button" class="chart-side-btn" title="Desplazar izquierda en el eje X" onclick="desplazarEjeX('gSolarRed', -1)">◀</button>
+                <div class="chart-box"><canvas id="gSolarRed"></canvas></div>
+                <button type="button" class="chart-side-btn" title="Desplazar derecha en el eje X" onclick="desplazarEjeX('gSolarRed', 1)">▶</button>
+            </div>
+        </div>
+
+        <div class="chart-card" id="card-temperaturas" data-key="temperaturas" data-accent="#ffcc00" style="border: 2px solid #ffcc00;">
+            <div class="chart-header" style="color: #ffcc00;">
+                <span>🌡️ TEMPERATURAS EXT. / INT. MEDIA, MÁXIMA Y MÍNIMA (°C)</span>
+                <div class="chart-controls">
+                    <span class="hint-text">Doble toque/clic o botón para agrandar</span>
+                    <button type="button" class="btn-zoom-card" id="btn-card-temperaturas" onclick="alternarAmpliar('card-temperaturas')">⛶ Agrandar</button>
+                </div>
+            </div>
+            <div class="chart-stage">
+                <button type="button" class="chart-side-btn" title="Desplazar izquierda en el eje X" onclick="desplazarEjeX('gTemperaturas', -1)">◀</button>
+                <div class="chart-box"><canvas id="gTemperaturas"></canvas></div>
+                <button type="button" class="chart-side-btn" title="Desplazar derecha en el eje X" onclick="desplazarEjeX('gTemperaturas', 1)">▶</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let periodoActual = "diario";
+        let offsetActual = 0;
+        let datosActuales = null;
+        let unidadActual = "W";
+        let tarjetaAmpliadaId = null;
+
+        window.addEventListener("DOMContentLoaded", () => {
+            document.body.setAttribute("data-theme", localStorage.getItem("solcontrol_theme") || "dark");
+            configurarDobleToque();
+            cargarEstadisticas();
+        });
+
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape" && tarjetaAmpliadaId) {
+                restaurarGraficas();
+            }
+        });
+
+        function toggleTheme() {
+            const actual = document.body.getAttribute("data-theme");
+            const sig = actual === "dark" ? "light" : "dark";
+            document.body.setAttribute("data-theme", sig);
+            localStorage.setItem("solcontrol_theme", sig);
+            aplicarEstilosTemaGraficas();
+        }
+
+        function getAxisColor() {
+            return getComputedStyle(document.body).getPropertyValue("--text-dim").trim();
+        }
+        function getGridColor() {
+            return getComputedStyle(document.body).getPropertyValue("--card-border").trim();
+        }
+
+        function crearGraficaLineas(idCanvas, datasets, stackedY = false) {
+            return new Chart(document.getElementById(idCanvas).getContext("2d"), {
+                type: "line",
+                data: {
+                    labels: [],
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: "index", intersect: false },
+                    elements: {
+                        point: {
+                            radius: 0,
+                            hoverRadius: 4
+                        }
+                    },
+                    scales: {
+                        x: {
+                            stacked: stackedY,
+                            ticks: { color: getAxisColor() },
+                            grid: { color: getGridColor() }
+                        },
+                        y: {
+                            stacked: stackedY,
+                            beginAtZero: true,
+                            ticks: { color: getAxisColor() },
+                            grid: { color: getGridColor() }
+                        }
+                    },
+                    plugins: {
+                        legend: { labels: { color: getAxisColor() } },
+                        tooltip: {
+                            mode: "index",
+                            intersect: false,
+                            callbacks: {
+                                title: (items) => {
+                                    if (!items.length) return "";
+                                    const idx = items[0].dataIndex;
+                                    if (datosActuales && datosActuales.labels_detalle
+                                            && datosActuales.labels_detalle[idx]) {
+                                        return datosActuales.labels_detalle[idx];
+                                    }
+                                    return items[0].label || "";
+                                },
+                                label: (context) => {
+                                    let valor = context.raw;
+                                    if ((context.dataset.label || "").startsWith("Importada")
+                                            && context.chart.$importada) {
+                                        valor = context.chart.$importada[context.dataIndex];
+                                    }
+                                    if (valor === null || valor === undefined) return null;
+                                    // context.raw es el valor real del segmento;
+                                    // en graficas apiladas parsed.y seria el acumulado.
+                                    const esTemp = (context.dataset.label || "").includes("°C");
+                                    const decimales = esTemp ? 1 : (unidadActual === "kWh" ? 2 : 0);
+                                    const texto = Number(valor).toLocaleString("es-ES", {
+                                        minimumFractionDigits: decimales,
+                                        maximumFractionDigits: decimales
+                                    });
+                                    return ` ${context.dataset.label}: ${texto}`;
+                                },
+                                footer: (items) => {
+                                    if (!items.length || !datosActuales) return "";
+                                    const idx = items[0].dataIndex;
+                                    const esBarras = datosActuales.tipo_grafica === "barras";
+                                    const decimales = esBarras ? 2 : 0;
+                                    const fmt = (v) => (v === null || v === undefined)
+                                        ? "—"
+                                        : Number(v).toLocaleString("es-ES", {
+                                              minimumFractionDigits: decimales,
+                                              maximumFractionDigits: decimales
+                                          }) + " " + unidadActual;
+                                    // Solo en la grafica solar/red, no en temperaturas.
+                                    const esSolar = items.some(i =>
+                                        (i.dataset.label || "").includes(unidadActual));
+                                    if (!esSolar) return "";
+                                    if (!esBarras) return "";
+                                    return [
+                                        `Exportada: ${fmt((datosActuales.exportada || [])[idx])}`,
+                                        `Consumida total: ${fmt((datosActuales.consumo || [])[idx])}`
+                                    ];
+                                }
+                            }
+                        },
+                        zoom: {
+                            pan: { enabled: true, mode: "x" },
+                            zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: "x" }
+                        }
+                    }
+                }
+            });
+        }
+
+        const gSolarRed = crearGraficaLineas("gSolarRed", [
+            {
+                label: "Autoconsumida (W)",
+                data: [],
+                borderColor: "#00ff66",
+                backgroundColor: "rgba(0,255,102,0.55)",
+                fill: "origin",
+                stack: "rama_solar",
+                tension: 0.25,
+                pointRadius: 0,
+                pointHoverRadius: 4,
+                order: 3
+            },
+            {
+                label: "Exportada (W)",
+                data: [],
+                borderColor: "rgba(182,255,122,0.7)",
+                backgroundColor: "rgba(182,255,122,0.35)",
+                fill: "-1",
+                stack: "rama_solar",
+                tension: 0.25,
+                pointRadius: 0,
+                pointHoverRadius: 4,
+                order: 4
+            },
+            {
+                // Diario: area entre autoconsumida y consumida (datos =
+                // consumida, relleno hasta la serie 0, valor real en
+                // $importada). Barras: segmento rojo apilado normal.
+                label: "Importada (W)",
+                data: [],
+                borderColor: "#ff3333",
+                backgroundColor: "rgba(255,51,51,0.40)",
+                fill: 0,
+                stack: "rama_red",
+                tension: 0.25,
+                pointRadius: 0,
+                pointHoverRadius: 4,
+                order: 2
+            },
+            {
+                label: "Consumida (W)",
+                data: [],
+                borderColor: "#00aaff",
+                backgroundColor: "#00aaff",
+                fill: false,
+                stack: "consumida_linea",
+                tension: 0.25,
+                borderWidth: 2.5,
+                pointRadius: 0,
+                pointHoverRadius: 4,
+                order: 1
+            },
+            {
+                label: "Generada (W)",
+                data: [],
+                borderColor: "#d4ff4d",
+                backgroundColor: "#d4ff4d",
+                fill: false,
+                stack: "generada_linea",
+                tension: 0.25,
+                borderWidth: 2,
+                pointRadius: 0,
+                pointHoverRadius: 4,
+                order: 0
+            }
+        ], true);
+
+        const gTemperaturas = crearGraficaLineas("gTemperaturas", [
+            {
+                label: "Temp. Exterior media (°C)", data: [], borderColor: "#ffcc00",
+                backgroundColor: "rgba(255,204,0,0.15)", fill: false, tension: 0.25,
+                borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 4
+            },
+            {
+                label: "Temp. Exterior máxima (°C)", data: [], borderColor: "rgba(255,204,0,0.75)",
+                backgroundColor: "rgba(255,204,0,0.75)", fill: false, tension: 0.25,
+                borderWidth: 1.5, borderDash: [6, 4], pointRadius: 0, pointHoverRadius: 4
+            },
+            {
+                label: "Temp. Exterior mínima (°C)", data: [], borderColor: "rgba(255,204,0,0.45)",
+                backgroundColor: "rgba(255,204,0,0.45)", fill: false, tension: 0.25,
+                borderWidth: 1.5, borderDash: [2, 3], pointRadius: 0, pointHoverRadius: 4
+            },
+            {
+                label: "Temp. Interior media (°C)", data: [], borderColor: "#a855f7",
+                backgroundColor: "rgba(168,85,247,0.15)", fill: false, tension: 0.25,
+                borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 4
+            },
+            {
+                label: "Temp. Interior máxima (°C)", data: [], borderColor: "rgba(168,85,247,0.75)",
+                backgroundColor: "rgba(168,85,247,0.75)", fill: false, tension: 0.25,
+                borderWidth: 1.5, borderDash: [6, 4], pointRadius: 0, pointHoverRadius: 4
+            },
+            {
+                label: "Temp. Interior mínima (°C)", data: [], borderColor: "rgba(168,85,247,0.45)",
+                backgroundColor: "rgba(168,85,247,0.45)", fill: false, tension: 0.25,
+                borderWidth: 1.5, borderDash: [2, 3], pointRadius: 0, pointHoverRadius: 4
+            }
+        ], false);
+
+        const mapasGraficas = {
+            gSolarRed: gSolarRed,
+            gTemperaturas: gTemperaturas
+        };
+
+        const todasGraficas = [gSolarRed, gTemperaturas];
+
+        function desplazarEjeX(idGrafica, direccion) {
+            const grafica = mapasGraficas[idGrafica];
+            if (!grafica || !grafica.scales || !grafica.scales.x) return;
+
+            const total = grafica.data.labels.length;
+            if (total <= 1) return;
+
+            const scaleX = grafica.scales.x;
+            const minActual = scaleX.min;
+            const maxActual = scaleX.max;
+
+            let rangoVisible = maxActual - minActual;
+            if (!Number.isFinite(rangoVisible) || rangoVisible <= 0 || rangoVisible >= total - 1) {
+                rangoVisible = Math.max(1, total * 0.4);
+            }
+
+            const paso = Math.max(1, rangoVisible * 0.35) * direccion;
+            let nuevoMin = (Number.isFinite(minActual) ? minActual : 0) + paso;
+            let nuevoMax = nuevoMin + rangoVisible;
+
+            if (nuevoMin < 0) {
+                nuevoMin = 0;
+                nuevoMax = Math.min(total - 1, rangoVisible);
+            }
+            if (nuevoMax > total - 1) {
+                nuevoMax = total - 1;
+                nuevoMin = Math.max(0, (total - 1) - rangoVisible);
+            }
+
+            grafica.zoomScale("x", { min: nuevoMin, max: nuevoMax }, "default");
+        }
+
+        function configurarDobleToque() {
+            const tarjetas = document.querySelectorAll(".chart-card");
+            tarjetas.forEach(card => {
+                let ultimoToque = 0;
+
+                card.addEventListener("dblclick", (e) => {
+                    if (e.target.closest("button")) return;
+                    alternarAmpliar(card.id);
+                });
+
+                card.addEventListener("touchend", (e) => {
+                    if (e.target.closest("button")) return;
+                    const ahora = Date.now();
+                    if (ahora - ultimoToque < 320 && ahora - ultimoToque > 0) {
+                        e.preventDefault();
+                        alternarAmpliar(card.id);
+                    }
+                    ultimoToque = ahora;
+                }, { passive: false });
+            });
+        }
+
+        function alternarAmpliar(cardId) {
+            if (tarjetaAmpliadaId === cardId) {
+                restaurarGraficas();
+                return;
+            }
+
+            tarjetaAmpliadaId = cardId;
+            document.getElementById("btn-restaurar-todas").style.display = "inline-block";
+
+            document.querySelectorAll(".chart-card").forEach(card => {
+                const esObjetivo = card.id === cardId;
+                card.classList.toggle("ampliada", esObjetivo);
+                card.classList.toggle("oculto", !esObjetivo);
+
+                const btn = card.querySelector(".btn-zoom-card");
+                if (btn) {
+                    btn.innerText = esObjetivo ? "↙ Restaurar" : "⛶ Agrandar";
+                }
+            });
+
+            setTimeout(() => {
+                todasGraficas.forEach(g => g.resize());
+            }, 60);
+
+            document.getElementById(cardId).scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+
+        function restaurarGraficas() {
+            tarjetaAmpliadaId = null;
+            document.getElementById("btn-restaurar-todas").style.display = "none";
+
+            document.querySelectorAll(".chart-card").forEach(card => {
+                card.classList.remove("ampliada", "oculto");
+                const btn = card.querySelector(".btn-zoom-card");
+                if (btn) {
+                    btn.innerText = "⛶ Agrandar";
+                }
+            });
+
+            setTimeout(() => {
+                todasGraficas.forEach(g => g.resize());
+            }, 60);
+        }
+
+        function seleccionarPeriodo(nuevoPeriodo) {
+            periodoActual = nuevoPeriodo;
+            offsetActual = 0;
+            ["diario", "semanal", "mensual", "anual"].forEach(p => {
+                document.getElementById("tab-" + p).classList.toggle("active", p === nuevoPeriodo);
+            });
+            cargarEstadisticas();
+        }
+
+        function desplazarTiempo(delta) {
+            offsetActual += delta;
+            cargarEstadisticas();
+        }
+
+        function resetearZoom() {
+            todasGraficas.forEach(g => g.resetZoom());
+        }
+
+        function aplicarEstilosTemaGraficas() {
+            const axisC = getAxisColor();
+            const gridC = getGridColor();
+            todasGraficas.forEach(grafica => {
+                grafica.options.scales.x.ticks.color = axisC;
+                grafica.options.scales.y.ticks.color = axisC;
+                grafica.options.scales.x.grid.color = gridC;
+                grafica.options.scales.y.grid.color = gridC;
+                if (grafica.options.plugins && grafica.options.plugins.legend) {
+                    grafica.options.plugins.legend.labels.color = axisC;
+                }
+                grafica.update();
+            });
+        }
+
+        function cargarEstadisticas() {
+            fetch(`/api/stats?periodo=${periodoActual}&offset=${offsetActual}`)
+                .then(r => r.json())
+                .then(data => {
+                    document.getElementById("rango-texto").innerText =
+                        `${periodoActual.toUpperCase()} — ${data.rango || ""}`;
+
+                    const labels = data.labels || [];
+                    datosActuales = data;
+                    unidadActual = data.unidad || "W";
+                    const esBarras = data.tipo_grafica === "barras";
+
+                    const dsSolar = gSolarRed.data.datasets[0];
+                    const dsExportada = gSolarRed.data.datasets[1];
+                    const dsRed = gSolarRed.data.datasets[2];
+                    const dsConsumo = gSolarRed.data.datasets[3];
+                    const dsGenerada = gSolarRed.data.datasets[4];
+
+                    if (esBarras) {
+                        // Barras apiladas en kWh: autoconsumida + importada
+                        // = consumida (altura de la barra). Linea con puntos:
+                        // generada. La exportada es la distancia entre la
+                        // linea y el borde superior del segmento verde.
+                        dsSolar.type = "bar";
+                        dsRed.type = "bar";
+                        dsGenerada.type = "line";
+                        dsSolar.label = "Autoconsumida (kWh)";
+                        dsRed.label = "Importada (kWh)";
+                        dsGenerada.label = "Generada (kWh)";
+                        dsSolar.backgroundColor = "rgba(0,255,102,0.65)";
+                        dsRed.backgroundColor = "rgba(255,51,51,0.65)";
+                        dsSolar.fill = false;
+                        dsRed.fill = false;
+                        dsSolar.stack = "consumo_barras";
+                        dsRed.stack = "consumo_barras";
+                        dsExportada.hidden = true;
+                        dsConsumo.hidden = true;
+                        dsGenerada.hidden = false;
+                        dsGenerada.pointRadius = 3;
+                        dsGenerada.pointHoverRadius = 5;
+                        gSolarRed.$importada = null;
+                        document.getElementById("titulo-solar-red").innerText =
+                            "☀️ ENERGÍA: AUTOCONSUMIDA + IMPORTADA (BARRAS = CONSUMIDA) Y GENERADA (LÍNEA) (kWh)";
+                    } else {
+                        dsSolar.type = "line";
+                        dsExportada.type = "line";
+                        dsRed.type = "line";
+                        dsConsumo.type = "line";
+                        dsGenerada.type = "line";
+                        dsSolar.label = "Autoconsumida (W)";
+                        dsExportada.label = "Exportada (W)";
+                        dsRed.label = "Importada (W)";
+                        dsConsumo.label = "Consumida (W)";
+                        dsGenerada.label = "Generada (W)";
+                        dsSolar.backgroundColor = "rgba(0,255,102,0.55)";
+                        dsExportada.backgroundColor = "rgba(182,255,122,0.35)";
+                        dsRed.backgroundColor = "rgba(255,51,51,0.40)";
+                        dsSolar.fill = "origin";
+                        dsExportada.fill = "-1";
+                        dsRed.fill = 0;
+                        dsSolar.stack = "rama_solar";
+                        dsExportada.stack = "rama_solar";
+                        dsRed.stack = "rama_red";
+                        dsExportada.hidden = false;
+                        dsConsumo.hidden = false;
+                        dsGenerada.hidden = false;
+                        dsGenerada.pointRadius = 0;
+                        dsGenerada.pointHoverRadius = 4;
+                        document.getElementById("titulo-solar-red").innerText =
+                            "☀️ ENERGÍA: AUTOCONSUMIDA · EXPORTADA · IMPORTADA · GENERADA · CONSUMIDA (W)";
+                    }
+                    gSolarRed.options.scales.y.ticks.callback =
+                        (valor) => `${valor} ${unidadActual}`;
+
+                    gSolarRed.data.labels = labels;
+                    dsSolar.data = data.solar || [];
+                    dsExportada.data = data.exportada || [];
+                    // En diario la serie Importada dibuja el borde de la
+                    // consumida; en barras, su propio segmento.
+                    dsRed.data = esBarras ? (data.red || []) : (data.consumo || []);
+                    if (!esBarras) gSolarRed.$importada = data.red || [];
+                    dsConsumo.data = data.consumo || [];
+                    dsGenerada.data = data.generada || [];
+
+                    gTemperaturas.data.labels = labels;
+                    gTemperaturas.data.datasets[0].data = data.temp_ext || [];
+                    gTemperaturas.data.datasets[1].data = data.temp_ext_max || [];
+                    gTemperaturas.data.datasets[2].data = data.temp_ext_min || [];
+                    gTemperaturas.data.datasets[3].data = data.temp_int || [];
+                    gTemperaturas.data.datasets[4].data = data.temp_int_max || [];
+                    gTemperaturas.data.datasets[5].data = data.temp_int_min || [];
+
+                    aplicarEstilosTemaGraficas();
+                })
+                .catch(err => console.error("Error cargando estadísticas:", err));
+        }
+    </script>
+</body>
+</html>

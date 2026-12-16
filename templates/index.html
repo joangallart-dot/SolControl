@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SolControl - Dashboard 2 KWS</title>
+    <link rel="manifest" href="/static/manifest.json">
+    <meta name="theme-color" content="#ff9900">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/hammerjs/2.0.8/hammer.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-zoom/2.0.1/chartjs-plugin-zoom.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #0b111e;
+            --card-bg: #192237;
+            --card-border: #334466;
+            --text-color: #f8fafc;
+            --text-dim: #cbd5e1;
+            --accent-color: #ff9900;
+            --box-bg: #111827;
+        }
+        [data-theme="light"] {
+            --bg-color: #f4f6f9;
+            --card-bg: #ffffff;
+            --card-border: #cbd5e1;
+            --text-color: #1e293b;
+            --text-dim: #475569;
+            --accent-color: #d35400;
+            --box-bg: #f8fafc;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+            background: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 15px;
+        }
+        h1 { color: var(--accent-color); font-size: 1.3rem; margin: 0; }
+        .top-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--card-bg);
+            padding: 12px 15px;
+            border-radius: 8px;
+            border: 2px solid var(--accent-color);
+            margin-bottom: 15px;
+            gap: 10px;
+        }
+        .top-buttons { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+        button {
+            background: var(--accent-color);
+            color: #000;
+            border: none;
+            padding: 7px 12px;
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+        #btn-instalar { background: #00ff66; color: #000; }
+        .dashboard-grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 15px; }
+        .card {
+            background: var(--card-bg);
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .col-12 { grid-column: span 12; }
+        .col-8  { grid-column: span 8; }
+        .col-4  { grid-column: span 4; }
+        @media (max-width: 1024px) { .col-8, .col-4 { grid-column: span 12; } }
+        .widget-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: var(--accent-color);
+            font-size: 0.8rem;
+            font-weight: bold;
+            border-bottom: 1px solid var(--card-border);
+            padding-bottom: 6px;
+            margin-bottom: 8px;
+        }
+        .metric-value { font-size: 1.5rem; font-weight: bold; color: #00ff66; margin-top: 5px; }
+        [data-theme="light"] .metric-value { color: #15803d; }
+        .hero-metric { text-align: center; padding: 15px 0; }
+        .hero-value { font-size: 3.2rem; font-weight: 900; color: #00aaff; margin-top: 5px; }
+        .badge {
+            font-size: 0.65rem;
+            padding: 2px 5px;
+            border-radius: 3px;
+            background: rgba(255,153,0,0.2);
+            color: var(--accent-color);
+            display: none;
+        }
+        .show-dps .badge { display: inline-block; }
+        .device-box {
+            background: var(--box-bg);
+            padding: 10px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--card-border);
+            margin-bottom: 10px;
+        }
+        .device-row { display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 5px; }
+        .device-val { color: #00ff66; font-weight: bold; }
+        [data-theme="light"] .device-val { color: #15803d; }
+        .chart-container { position: relative; width: 100%; height: 240px; }
+
+        #modal-dps {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.75);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+        }
+        .modal-dps-box {
+            background: var(--card-bg);
+            border: 2px solid var(--accent-color);
+            border-radius: 8px;
+            width: 100%;
+            max-width: 780px;
+            max-height: 85vh;
+            overflow-y: auto;
+            padding: 18px;
+        }
+        pre {
+            background: var(--box-bg);
+            border: 1px solid var(--card-border);
+            padding: 12px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-size: 0.8rem;
+            color: var(--text-color);
+        }
+    </style>
+</head>
+<body data-theme="dark">
+    <div class="top-bar">
+        <h1>☀️ SolControl <span style="font-size: 0.8rem; color: var(--text-dim);">(Modo 2 KWS)</span></h1>
+        <div class="top-buttons">
+            <button id="btn-instalar" onclick="instalarApp()">📲 Instalar App</button>
+            <button onclick="window.location.href='/estadisticas'">📊 Estadísticas</button>
+            <button onclick="window.location.href='/dispositivos'">🔌 Dispositivos</button>
+            <button onclick="toggleTheme()">🌓 Cambiar Tema</button>
+            <button onclick="toggleDpsLabels()">🏷️ Etiquetas DPS</button>
+            <button onclick="abrirModalDps()">📡 Mostrar DPS</button>
+        </div>
+    </div>
+
+    <div class="dashboard-grid">
+        <div class="card col-12" style="border: 2px solid var(--accent-color);">
+            <div class="widget-header"><span>🌡️ CONDICIONES GENERALES Y RED</span><span class="badge">[108 / 101]</span></div>
+            <div style="display: flex; justify-content: space-around; font-weight: bold; font-size: 1.05rem; flex-wrap: wrap; gap: 10px;">
+                <div>🌡️ Ext: <span id="temp-ext" class="device-val">-- °C</span></div>
+                <div>🏠 Int: <span id="temp-int" class="device-val">-- °C</span></div>
+                <div>⚡ Red: <span id="v-red" style="color: #00aaff;">-- V</span></div>
+            </div>
+        </div>
+
+        <div class="col-8" style="display: flex; flex-direction: column; gap: 15px;">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <div class="card" style="border: 2px solid #d4ff4d;">
+                    <div class="widget-header" style="color: #d4ff4d;"><span>☀️ GENERADA</span><span class="badge">[101:103]</span></div>
+                    <div class="metric-value" id="p-solar" style="color: #d4ff4d;">0 W</div>
+                    <div id="kwh-solar" style="font-size: 0.95rem; color: #d4ff4d; opacity: 0.85;">0.00 kWh acumulados</div>
+                </div>
+                <div class="card" style="border: 2px solid #ff3333;">
+                    <div class="widget-header" style="color: #ff3333;"><span>🔌 IMPORTADA DE RED</span><span class="badge">[Cálculo]</span></div>
+                    <div class="metric-value" id="p-red" style="color: #ff3333;">0 W</div>
+                    <div id="kwh-importada" style="font-size: 0.95rem; color: #ff3333; opacity: 0.85;">0.00 kWh acumulados</div>
+                </div>
+            </div>
+
+            <div class="card hero-metric" style="border: 2px solid #00aaff;">
+                <div class="widget-header" style="color: #00aaff;"><span>🏠 CONSUMIDA EN CASA</span><span class="badge">[102:103]</span></div>
+                <div style="color: var(--text-dim); font-weight: bold;">CONSUMO ACTUAL</div>
+                <div class="hero-value" id="p-consumo-hero" style="color: #00aaff;">0 W</div>
+                <div id="kwh-consumo" style="font-size: 1rem; color: #00aaff; opacity: 0.85;">0.00 kWh acumulados</div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                <div class="card" style="border: 2px solid #b6ff7a;">
+                    <div class="widget-header" style="color: #b6ff7a;"><span>📤 EXPORTADA A RED</span><span class="badge">[Cálculo]</span></div>
+                    <div class="metric-value" id="p-export" style="color: #b6ff7a;">0 W</div>
+                    <div id="kwh-exportada" style="font-size: 0.95rem; color: #b6ff7a; opacity: 0.85;">0.00 kWh acumulados</div>
+                </div>
+                <div class="card" style="border: 2px solid #00ff66;">
+                    <div class="widget-header" style="color: #00ff66;"><span>📊 AUTOCONSUMIDA · INDEPENDENCIA</span><span class="badge">[Cálculo]</span></div>
+                    <div class="metric-value" id="independencia" style="color: #00ff66;">0 %</div>
+                    <div id="autoconsumida-detalle" style="font-size: 0.95rem; color: #00ff66; opacity: 0.85;">0 W · 0.00 kWh acumulados</div>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="card col-4" style="border: 2px solid var(--accent-color);">
+            <div class="widget-header"><span>🔧 DISPOSITIVOS Y MÉTRICAS</span></div>
+            <div>
+                <div class="device-box" style="border-left: 4px solid #00aaff;">
+                    <div style="font-weight: bold; color: #00aaff; margin-bottom: 6px;">🏠 Métricas de Casa</div>
+                    <div class="device-row"><span>Consumo Actual</span><span class="device-val" id="side-p-consumo" style="color:#00aaff;">-- W</span></div>
+                    <div class="device-row"><span>Red (Compra)</span><span class="device-val" id="side-p-red" style="color:#ff3333;">-- W</span></div>
+                    <div class="device-row"><span>Exportada Solar</span><span class="device-val" id="side-p-export" style="color:#b6ff7a;">-- W</span></div>
+                    <div class="device-row"><span>kWh Importada</span><span class="device-val" id="side-kwh-importada" style="color:#ff3333;">-- kWh</span></div>
+                </div>
+                <div class="device-box" style="border-left: 4px solid #ffcc00;">
+                    <div style="font-weight: bold; color: #ffcc00; margin-bottom: 6px;">☀️ KWS Placas</div>
+                    <div class="device-row"><span>Voltaje <span class="badge">[101]</span></span><span class="device-val" id="d1-v">-- V</span></div>
+                    <div class="device-row"><span>Potencia <span class="badge">[103]</span></span><span class="device-val" id="d1-p" style="color:#ffcc00;">-- W</span></div>
+                    <div class="device-row"><span>Temp <span class="badge">[108]</span></span><span class="device-val" id="d1-t">-- °C</span></div>
+                    <div class="device-row"><span>kWh <span class="badge">[105]</span></span><span class="device-val" id="d1-kwh">-- kWh</span></div>
+                </div>
+                <div class="device-box" style="border-left: 4px solid #00ff66;">
+                    <div style="font-weight: bold; color: #00ff66; margin-bottom: 6px;">🔌 KWS Consumo</div>
+                    <div class="device-row"><span>Voltaje <span class="badge">[101]</span></span><span class="device-val" id="d2-v">-- V</span></div>
+                    <div class="device-row"><span>Potencia <span class="badge">[103]</span></span><span class="device-val" id="d2-p">-- W</span></div>
+                    <div class="device-row"><span>Temp <span class="badge">[108]</span></span><span class="device-val" id="d2-t">-- °C</span></div>
+                    <div class="device-row"><span>kWh <span class="badge">[105]</span></span><span class="device-val" id="d2-kwh">-- kWh</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card col-12" style="border: 2px solid #00ff66;">
+            <div class="widget-header" style="color: #00ff66;"><span>☀️ ENERGÍA: AUTOCONSUMIDA · EXPORTADA · IMPORTADA · GENERADA · CONSUMIDA (W)</span></div>
+            <div class="chart-container"><canvas id="chartSolarRed"></canvas></div>
+        </div>
+
+        <div class="card col-12" style="border: 2px solid #ffcc00;">
+            <div class="widget-header" style="color: #ffcc00;"><span>🌡️ HISTÓRICO RECIENTE TEMPERATURAS EXT. / INT. (°C)</span></div>
+            <div class="chart-container"><canvas id="chartTemperaturas"></canvas></div>
+        </div>
+    </div>
+
+    <div id="modal-dps">
+        <div class="modal-dps-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--card-border); padding-bottom:10px; margin-bottom:12px;">
+                <h2 style="margin:0; color:var(--accent-color); font-size:1.1rem;">📡 DPS leídos en los dispositivos KWS303</h2>
+                <button onclick="cerrarModalDps()" style="background:#ff3333; color:#fff;">✕ Cerrar</button>
+            </div>
+            <div id="dps-contenido">Cargando DPS...</div>
+        </div>
+    </div>
+
+    <script>
+        let deferredPrompt = null;
+        window.addEventListener("beforeinstallprompt", (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+        });
+
+        function instalarApp() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt = null;
+            } else {
+                alert("Para instalar en el móvil, abre el menú del navegador y pulsa 'Añadir a la pantalla de inicio' o 'Crear acceso directo'.");
+            }
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+            const savedTheme = localStorage.getItem("solcontrol_theme") || "dark";
+            document.body.setAttribute("data-theme", savedTheme);
+            actualizarColoresGraficas();
+        });
+
+        function toggleTheme() {
+            const actual = document.body.getAttribute("data-theme");
+            const siguiente = actual === "dark" ? "light" : "dark";
+            document.body.setAttribute("data-theme", siguiente);
+            localStorage.setItem("solcontrol_theme", siguiente);
+            actualizarColoresGraficas();
+        }
+
+        function toggleDpsLabels() {
+            document.body.classList.toggle("show-dps");
+        }
+
+        function abrirModalDps() {
+            document.getElementById("modal-dps").style.display = "flex";
+            fetch("/api/dps")
+                .then(r => r.json())
+                .then(data => {
+                    document.getElementById("dps-contenido").innerHTML =
+                        "<p style='color:var(--text-dim);font-size:0.85rem;'>Valores brutos devueltos por TinyTuya:</p><pre>" +
+                        JSON.stringify(data.dps, null, 2) + "</pre>";
+                })
+                .catch(() => {
+                    document.getElementById("dps-contenido").innerText = "Error consultando /api/dps";
+                });
+        }
+
+        function cerrarModalDps() {
+            document.getElementById("modal-dps").style.display = "none";
+        }
+
+        function getAxisColor() {
+            return getComputedStyle(document.body).getPropertyValue("--text-dim").trim();
+        }
+        function getGridColor() {
+            return getComputedStyle(document.body).getPropertyValue("--card-border").trim();
+        }
+
+        function crearGrafica(canvasId, datasets, stackedY = false) {
+            return new Chart(document.getElementById(canvasId).getContext("2d"), {
+                type: "line",
+                data: {
+                    labels: [],
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: "index", intersect: false },
+                    scales: {
+                        x: {
+                            stacked: stackedY,
+                            ticks: { color: getAxisColor() },
+                            grid: { color: getGridColor() }
+                        },
+                        y: {
+                            stacked: stackedY,
+                            beginAtZero: true,
+                            ticks: { color: getAxisColor() },
+                            grid: { color: getGridColor() }
+                        }
+                    },
+                    plugins: {
+                        legend: { labels: { color: getAxisColor() } },
+                        tooltip: {
+                            mode: "index",
+                            intersect: false,
+                            callbacks: {
+                                title: (items) => items.length ? (items[0].label || "") : "",
+                                label: (context) => {
+                                    let valor = context.raw;
+                                    // La serie Importada se dibuja hasta la consumida
+                                    // (fill hasta la autoconsumida); su valor real
+                                    // se guarda aparte en el grafico.
+                                    if ((context.dataset.label || "").startsWith("Importada")
+                                            && context.chart.$importada) {
+                                        valor = context.chart.$importada[context.dataIndex];
+                                    }
+                                    if (valor === null || valor === undefined) return null;
+                                    // Valor real del segmento, no el acumulado
+                                    // de la grafica apilada.
+                                    const esTemp = (context.dataset.label || "").includes("°C");
+                                    const decimales = esTemp ? 1 : 0;
+                                    const texto = Number(valor).toLocaleString("es-ES", {
+                                        minimumFractionDigits: decimales,
+                                        maximumFractionDigits: decimales
+                                    });
+                                    return ` ${context.dataset.label}: ${texto}`;
+                                }
+                            }
+                        },
+                        zoom: {
+                            zoom: { wheel: { enabled: false }, pinch: { enabled: false }, mode: "x" },
+                            pan: { enabled: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        const chartSolarRed = crearGrafica("chartSolarRed", [
+            {
+                label: "Autoconsumida (W)",
+                data: [],
+                borderColor: "#00ff66",
+                backgroundColor: "rgba(0,255,102,0.55)",
+                fill: "origin",
+                stack: "rama_solar",
+                tension: 0.2,
+                pointRadius: 0,
+                order: 3
+            },
+            {
+                // Apilada sobre la autoconsumida: su borde es la generada.
+                label: "Exportada (W)",
+                data: [],
+                borderColor: "rgba(182,255,122,0.7)",
+                backgroundColor: "rgba(182,255,122,0.35)",
+                fill: "-1",
+                stack: "rama_solar",
+                tension: 0.2,
+                pointRadius: 0,
+                order: 4
+            },
+            {
+                // Area entre autoconsumida y consumida: la importada.
+                // Los datos son la consumida (borde superior) y el relleno
+                // llega hasta la serie 0; el valor real va en $importada.
+                label: "Importada (W)",
+                data: [],
+                borderColor: "rgba(255,51,51,0)",
+                backgroundColor: "rgba(255,51,51,0.40)",
+                fill: 0,
+                stack: "rama_red",
+                tension: 0.2,
+                pointRadius: 0,
+                order: 2
+            },
+            {
+                label: "Consumida (W)",
+                data: [],
+                borderColor: "#00aaff",
+                backgroundColor: "#00aaff",
+                fill: false,
+                stack: "consumida_linea",
+                tension: 0.2,
+                borderWidth: 2.5,
+                pointRadius: 0,
+                order: 1
+            },
+            {
+                label: "Generada (W)",
+                data: [],
+                borderColor: "#d4ff4d",
+                backgroundColor: "#d4ff4d",
+                fill: false,
+                stack: "generada_linea",
+                tension: 0.2,
+                borderWidth: 2,
+                pointRadius: 0,
+                order: 0
+            }
+        ], true);
+
+        // Las sondas KWS dan grados enteros y cada muestra llega cada
+        // ~10 s, asi que la linea cruda sale escalonada. Se dibuja la
+        // media movil centrada de +-2,5 min (31 muestras): misma
+        // tendencia, sin baches, como en estadisticas.
+        function suavizarSerie(valores, ventana = 31) {
+            const mitad = Math.floor(ventana / 2);
+            return valores.map((_, i) => {
+                let suma = 0, cuenta = 0;
+                for (let j = Math.max(0, i - mitad);
+                     j <= Math.min(valores.length - 1, i + mitad); j++) {
+                    const v = valores[j];
+                    if (v !== null && v !== undefined && !Number.isNaN(Number(v))) {
+                        suma += Number(v);
+                        cuenta++;
+                    }
+                }
+                return cuenta ? suma / cuenta : null;
+            });
+        }
+
+        const chartTemperaturas = crearGrafica("chartTemperaturas", [
+            {
+                label: "Temp. Exterior (°C)", data: [], borderColor: "#ffcc00",
+                backgroundColor: "rgba(255,204,0,0.12)", fill: false, tension: 0.45, pointRadius: 0
+            },
+            {
+                label: "Temp. Interior (°C)", data: [], borderColor: "#a855f7",
+                backgroundColor: "rgba(168,85,247,0.12)", fill: false, tension: 0.45, pointRadius: 0
+            }
+        ], false);
+
+        const todasGraficas = [chartSolarRed, chartTemperaturas];
+
+        function actualizarColoresGraficas() {
+            const axisC = getAxisColor();
+            const gridC = getGridColor();
+            todasGraficas.forEach(ch => {
+                ch.options.scales.x.ticks.color = axisC;
+                ch.options.scales.y.ticks.color = axisC;
+                ch.options.scales.x.grid.color = gridC;
+                ch.options.scales.y.grid.color = gridC;
+                if (ch.options.plugins && ch.options.plugins.legend) {
+                    ch.options.plugins.legend.labels.color = axisC;
+                }
+                ch.update("none");
+            });
+        }
+
+        function actualizarDatos() {
+            fetch("/api/live")
+                .then(r => r.json())
+                .then(data => {
+                    if (!data) return;
+                    const pSolar = Math.round(data.p_solar ?? 0);
+                    const pRed = Math.round(data.p_red ?? 0);
+                    const pConsumo = Math.round(data.p_consumo ?? 0);
+                    const pExport = Math.round(data.p_export ?? 0);
+
+                    document.getElementById("temp-ext").innerText = (data.temp_ext ?? 0) + " °C";
+                    document.getElementById("temp-int").innerText = (data.temp_int ?? 0) + " °C";
+                    document.getElementById("v-red").innerText = (data.v_red ?? 230).toFixed(1) + " V";
+
+                    document.getElementById("p-solar").innerText = pSolar + " W";
+                    document.getElementById("p-red").innerText = pRed + " W";
+                    document.getElementById("p-consumo-hero").innerText = pConsumo + " W";
+                    document.getElementById("p-export").innerText = pExport + " W";
+
+                    const ind = pSolar > 0 ? Math.min(100, Math.max(0, ((pSolar - pExport) / (pConsumo || 1)) * 100)) : 0;
+                    document.getElementById("independencia").innerText = ind.toFixed(0) + " %";
+
+                    document.getElementById("kwh-solar").innerText =
+                        (data.kwh_solar ?? 0).toFixed(2) + " kWh acumulados";
+                    document.getElementById("kwh-importada").innerText =
+                        (data.kwh_importada ?? 0).toFixed(2) + " kWh acumulados";
+                    document.getElementById("kwh-consumo").innerText =
+                        (data.kwh_consumo ?? 0).toFixed(2) + " kWh acumulados";
+                    document.getElementById("kwh-exportada").innerText =
+                        (data.kwh_exportada ?? 0).toFixed(2) + " kWh acumulados";
+                    document.getElementById("autoconsumida-detalle").innerText =
+                        Math.round(data.p_autoconsumida ?? Math.min(pSolar, pConsumo)) + " W · " +
+                        (data.kwh_autoconsumida ?? 0).toFixed(2) + " kWh acumulados";
+
+                    document.getElementById("side-p-consumo").innerText = pConsumo + " W";
+                    document.getElementById("side-p-red").innerText = pRed + " W";
+                    document.getElementById("side-p-export").innerText = pExport + " W";
+                    document.getElementById("side-kwh-importada").innerText = (data.kwh_importada ?? 0).toFixed(2) + " kWh";
+
+                    document.getElementById("d1-v").innerText = (data.v_red ?? 230).toFixed(1) + " V";
+                    document.getElementById("d1-p").innerText = pSolar + " W";
+                    document.getElementById("d1-t").innerText = (data.temp_ext ?? 0) + " °C";
+                    document.getElementById("d1-kwh").innerText = (data.kwh_solar ?? 0).toFixed(3) + " kWh";
+
+                    document.getElementById("d2-v").innerText = (data.v_red ?? 230).toFixed(1) + " V";
+                    document.getElementById("d2-p").innerText = pConsumo + " W";
+                    document.getElementById("d2-t").innerText = (data.temp_int ?? 0) + " °C";
+                    document.getElementById("d2-kwh").innerText = (data.kwh_consumo ?? 0).toFixed(3) + " kWh";
+                })
+                .catch(err => console.error("Error /api/live:", err));
+
+            fetch("/api/history")
+                .then(r => r.json())
+                .then(hist => {
+                    if (!Array.isArray(hist) || hist.length === 0) return;
+                    const labels = hist.map(item => (item.timestamp || "").slice(11, 16));
+
+                    chartSolarRed.data.labels = labels;
+                    // Dos ramas desde la autoconsumida:
+                    // autoconsumida + exportada = generada (linea amarilla)
+                    // autoconsumida + importada = consumida (linea azul)
+                    chartSolarRed.data.datasets[0].data =
+                        hist.map(i => Math.min(i.p_solar ?? 0, i.p_consumo ?? 0));
+                    chartSolarRed.data.datasets[1].data = hist.map(i => i.p_export ?? 0);
+                    chartSolarRed.data.datasets[2].data = hist.map(i => i.p_consumo);
+                    chartSolarRed.$importada = hist.map(i => i.p_red ?? 0);
+                    chartSolarRed.data.datasets[3].data = hist.map(i => i.p_consumo);
+                    chartSolarRed.data.datasets[4].data = hist.map(i => i.p_solar);
+                    chartSolarRed.update("none");
+
+                    chartTemperaturas.data.labels = labels;
+                    chartTemperaturas.data.datasets[0].data =
+                        suavizarSerie(hist.map(i => i.temp_ext));
+                    chartTemperaturas.data.datasets[1].data =
+                        suavizarSerie(hist.map(i => i.temp_int));
+                    chartTemperaturas.update("none");
+                })
+                .catch(err => console.error("Error /api/history:", err));
+        }
+
+        setInterval(actualizarDatos, 5000);
+        window.onload = actualizarDatos;
+    </script>
+</body>
+</html>
