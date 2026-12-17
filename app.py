@@ -4,6 +4,8 @@ import time
 import sqlite3
 import calendar
 import threading
+import urllib.parse
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
 from flask import Flask, render_template, jsonify, request
@@ -31,6 +33,13 @@ try:
 except ImportError:
     _CFG_SMARTLIFE = {}
 
+try:
+    # Opcional: ubicacion para el tiempo actual. Si no esta en
+    # config_dispositivos.py se usa Aldover por defecto.
+    from config_dispositivos import UBICACION_TIEMPO as _UBICACION_TIEMPO
+except ImportError:
+    _UBICACION_TIEMPO = {}
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "solcontrol_history.db")
 REF_DPS_PATH = os.path.join(BASE_DIR, "referencia_dps.json")
@@ -39,6 +48,21 @@ TEMP_MIN = -20.0
 TEMP_MAX = 75.0
 MAX_DELTA_TEMP = 2.0
 MAX_RECHAZOS_SEGUIDOS = 4
+
+# Tiempo actual (Open-Meteo, gratuito y sin clave API). Por defecto
+# Aldover; se puede cambiar en config_dispositivos.py con:
+# UBICACION_TIEMPO = {"nombre": "Aldover", "latitud": 40.88,
+#                     "longitud": 0.50}
+_ubic_tiempo = _UBICACION_TIEMPO if isinstance(_UBICACION_TIEMPO, dict) else {}
+TIEMPO_NOMBRE = str(_ubic_tiempo.get("nombre") or "Aldover")
+try:
+    TIEMPO_LATITUD = float(_ubic_tiempo.get("latitud", 40.88))
+    TIEMPO_LONGITUD = float(_ubic_tiempo.get("longitud", 0.50))
+except (TypeError, ValueError):
+    TIEMPO_LATITUD, TIEMPO_LONGITUD = 40.88, 0.50
+TIEMPO_CACHE_SEGUNDOS = 15 * 60
+_cache_tiempo = {"ts": 0.0, "data": None}
+_lock_tiempo = threading.Lock()
 
 DISPOSITIVOS_SMARTLIFE_META = {
     "luz_sofa": {
@@ -822,6 +846,103 @@ def _acumulados_brutos():
     _cache_acumulados["ts"] = ahora
     _cache_acumulados["data"] = datos
     return datos
+
+def _icono_descripcion_tiempo(codigo, es_dia=True):
+    """Codigo WMO de Open-Meteo -> (icono, descripcion)."""
+    try:
+        codigo = int(codigo)
+    except (TypeError, ValueError):
+        return "🌤️", "Sin datos"
+    if codigo == 0:
+        return ("☀️" if es_dia else "🌙"), "Despejado"
+    if codigo == 1:
+        return ("🌤️" if es_dia else "🌙"), "Casi despejado"
+    if codigo == 2:
+        return ("⛅" if es_dia else "☁️"), "Intervalos nubosos"
+    if codigo == 3:
+        return "☁️", "Nublado"
+    if codigo in (45, 48):
+        return "🌫️", "Niebla"
+    if codigo in (51, 53, 55):
+        return "🌦️", "Llovizna"
+    if codigo in (56, 57, 66, 67):
+        return "🌧️", "Lluvia helada"
+    if codigo == 61:
+        return "🌧️", "Lluvia débil"
+    if codigo == 63:
+        return "🌧️", "Lluvia"
+    if codigo == 65:
+        return "🌧️", "Lluvia fuerte"
+    if codigo in (71, 73, 75, 77):
+        return "🌨️", "Nieve"
+    if codigo in (80, 81):
+        return "🌦️", "Chubascos"
+    if codigo == 82:
+        return "🌧️", "Chubascos fuertes"
+    if codigo in (85, 86):
+        return "🌨️", "Chubascos de nieve"
+    if codigo == 95:
+        return "⛈️", "Tormenta"
+    if codigo in (96, 99):
+        return "⛈️", "Tormenta con granizo"
+    return "🌤️", "Tiempo variable"
+
+
+def _obtener_tiempo_actual():
+    """Tiempo actual de Open-Meteo, con cache de 15 minutos.
+
+    Si la consulta falla se devuelve el ultimo dato bueno aunque sea
+    antiguo; si nunca ha funcionado, ok=False y la pagina muestra --.
+    """
+    ahora = time.time()
+    with _lock_tiempo:
+        if (_cache_tiempo["data"]
+                and ahora - _cache_tiempo["ts"] < TIEMPO_CACHE_SEGUNDOS):
+            return _cache_tiempo["data"]
+        parametros = urllib.parse.urlencode({
+            "latitude": TIEMPO_LATITUD,
+            "longitude": TIEMPO_LONGITUD,
+            "current": "temperature_2m,weather_code,is_day,wind_speed_10m",
+            "timezone": "Europe/Madrid",
+        })
+        url = "https://api.open-meteo.com/v1/forecast?" + parametros
+        try:
+            peticion = urllib.request.Request(
+                url, headers={"User-Agent": "SolControl/1.0"})
+            with urllib.request.urlopen(peticion, timeout=5) as respuesta:
+                payload = json.load(respuesta)
+            actual = payload.get("current") or {}
+            icono, descripcion = _icono_descripcion_tiempo(
+                actual.get("weather_code"), bool(actual.get("is_day", 1)))
+            datos = {
+                "ok": True,
+                "lugar": TIEMPO_NOMBRE,
+                "icono": icono,
+                "descripcion": descripcion,
+                "codigo": actual.get("weather_code"),
+                "temperatura": actual.get("temperature_2m"),
+                "viento_kmh": actual.get("wind_speed_10m"),
+                "actualizado": actual.get("time"),
+            }
+            _cache_tiempo["ts"] = ahora
+            _cache_tiempo["data"] = datos
+            return datos
+        except Exception as e:
+            print(f"[SolControl] Error consultando el tiempo actual: {e}")
+            if _cache_tiempo["data"]:
+                return _cache_tiempo["data"]
+            return {
+                "ok": False,
+                "lugar": TIEMPO_NOMBRE,
+                "icono": "🌤️",
+                "descripcion": "Sin datos",
+            }
+
+
+@app.route("/api/tiempo")
+def api_tiempo():
+    return jsonify(_obtener_tiempo_actual())
+
 
 @app.route("/api/live")
 def api_live():

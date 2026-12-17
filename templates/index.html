@@ -157,6 +157,7 @@
         <div class="card col-12" style="border: 2px solid var(--accent-color);">
             <div class="widget-header"><span>🌡️ CONDICIONES GENERALES Y RED</span><span class="badge">[108 / 101]</span></div>
             <div style="display: flex; justify-content: space-around; font-weight: bold; font-size: 1.05rem; flex-wrap: wrap; gap: 10px;">
+                <div id="tiempo-actual" title="Tiempo actual">🌤️ <span id="tiempo-desc">--</span></div>
                 <div>🌡️ Ext: <span id="temp-ext" class="device-val">-- °C</span></div>
                 <div>🏠 Int: <span id="temp-int" class="device-val">-- °C</span></div>
                 <div>⚡ Red: <span id="v-red" style="color: #00aaff;">-- V</span></div>
@@ -480,6 +481,31 @@
             });
         }
 
+        // Tiempo actual (icono + descripcion) delante de las
+        // temperaturas. Lo sirve /api/tiempo con cache de 15 min,
+        // asi que aqui solo se pide al cargar y cada 15 minutos,
+        // no en el ciclo de 5 segundos de los datos en vivo.
+        function actualizarTiempo() {
+            fetch("/api/tiempo")
+                .then(r => r.json())
+                .then(data => {
+                    const caja = document.getElementById("tiempo-actual");
+                    const texto = document.getElementById("tiempo-desc");
+                    if (data && data.ok) {
+                        caja.firstChild.textContent = (data.icono || "🌤️") + " ";
+                        texto.innerText = data.descripcion || "--";
+                        let titulo = "Tiempo actual en " + (data.lugar || "");
+                        if (data.viento_kmh !== null && data.viento_kmh !== undefined) {
+                            titulo += " · Viento " + Math.round(data.viento_kmh) + " km/h";
+                        }
+                        caja.title = titulo;
+                    } else {
+                        texto.innerText = "--";
+                    }
+                })
+                .catch(err => console.error("Error /api/tiempo:", err));
+        }
+
         function actualizarDatos() {
             fetch("/api/live")
                 .then(r => r.json())
@@ -561,7 +587,8 @@
         }
 
         setInterval(actualizarDatos, 5000);
-        window.onload = actualizarDatos;
+        setInterval(actualizarTiempo, 15 * 60 * 1000);
+        window.onload = () => { actualizarDatos(); actualizarTiempo(); };
     </script>
 </body>
 </html>

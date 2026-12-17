@@ -148,3 +148,7 @@ CREDENCIALES_SMARTLIFE = {
         "version": 3.4,
     },
 }
+
+# Opcional: ubicacion para el tiempo actual de la pagina principal.
+# Si no se pone, SolControl usa Aldover por defecto.
+# UBICACION_TIEMPO = {"nombre": "Aldover", "latitud": 40.88, "longitud": 0.50}
