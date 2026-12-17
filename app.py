@@ -200,6 +200,13 @@ DISPOSITIVOS_SMARTLIFE_META = {
         "unidad": "°C",
         "dps_objetivo": "2",
         "escala_objetivo": 1.0,
+        # El calefactor de Joan no informa consumo: sus DPS son
+        # 1 switch, 2 temp_set, 3 temp_current, 7 lock,
+        # 19 countdown_set y 20 countdown_left (comprobado
+        # 2026-12-17). El 19 NO es potencia. Joan confirmo que
+        # consume 2000 W encendido y 0 apagado, sin punto
+        # intermedio: consumo estimado segun el interruptor.
+        "potencia_nominal_w": 2000,
     },
     "porche": {
         "nombre": "Porche",
@@ -425,7 +432,10 @@ def _construir_item_dispositivo(dev_id_slug, cfg, lectura):
         "etiqueta": etiqueta,
         "unidad": unidad,
         "valor": lectura["valor"],
-        "potencia_w": lectura["valor"] if tipo == "consumo" else None,
+        # En consumo el valor ya es la potencia; en temperatura
+        # (calefactor) viene aparte si el dispositivo la informa.
+        "potencia_w": lectura["valor"] if tipo == "consumo" else lectura.get("potencia_w"),
+        "consumo_estimado": bool(lectura.get("consumo_estimado")),
         "kwh": lectura["kwh"],
         "pie_etiqueta": lectura["pie_etiqueta"],
         "pie_valor": lectura["pie_valor"],
@@ -488,8 +498,20 @@ def _leer_dispositivo_smartlife(cfg):
                 pie_valor = f"{round(float(dps[dps_obj]) * escala_obj, 1):.1f} °C"
             except (TypeError, ValueError):
                 pie_valor = None
+        # Sin DPS de consumo: consumo estimado por la potencia
+        # nominal si esta definida (calefactor: 2000 W encendido,
+        # 0 apagado, sin punto intermedio, segun Joan).
+        potencia_nominal = cfg.get("potencia_nominal_w")
+        if potencia_nominal is not None and encendido is not None:
+            potencia_w = float(potencia_nominal) if encendido else 0.0
+            consumo_estimado = True
+        else:
+            potencia_w = None
+            consumo_estimado = False
         return {
             "valor": valor,
+            "potencia_w": potencia_w,
+            "consumo_estimado": consumo_estimado,
             "kwh": None,
             "pie_etiqueta": "Consigna",
             "pie_valor": pie_valor,

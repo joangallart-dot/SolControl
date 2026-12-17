@@ -177,6 +177,14 @@
         .sl-power-val.temp {
             color: var(--temp-color);
         }
+        /* Temperatura grande del calefactor, arriba junto al icono.
+           El color lo pone la escala azul -> amarillo -> rojo. */
+        .sl-temp-big {
+            font-size: 1.65rem;
+            font-weight: 900;
+            color: var(--temp-color);
+            line-height: 1;
+        }
         .sl-footer {
             display: flex;
             justify-content: space-between;
@@ -220,6 +228,52 @@
 
         const ocupados = new Set();
         let peticionEnCurso = false;
+        let ultimaLista = DISPOSITIVOS_BASE;
+
+        // Escalas de color del calefactor: azul frio / sin consumo,
+        // amarillo templado / consumo medio, rojo calor / consumo
+        // alto. Interpolacion suave entre puntos de la escala.
+        function colorEscala(valor, puntos) {
+            if (valor === null || valor === undefined || Number.isNaN(Number(valor))) return "";
+            const v = Number(valor);
+            if (v <= puntos[0][0]) return `rgb(${puntos[0][1].join(",")})`;
+            for (let i = 1; i < puntos.length; i++) {
+                if (v <= puntos[i][0]) {
+                    const [v0, c0] = puntos[i - 1];
+                    const [v1, c1] = puntos[i];
+                    const f = (v - v0) / (v1 - v0);
+                    const c = c0.map((canal, j) => Math.round(canal + (c1[j] - canal) * f));
+                    return `rgb(${c.join(",")})`;
+                }
+            }
+            return `rgb(${puntos[puntos.length - 1][1].join(",")})`;
+        }
+
+        function esTemaClaro() {
+            return document.body.getAttribute("data-theme") === "light";
+        }
+
+        // Temperatura: azul en frio, amarillo templado (16-21 °C),
+        // naranja y rojo con calor.
+        function colorTemperatura(temp) {
+            const puntos = esTemaClaro()
+                ? [[8, [2, 132, 199]], [13, [56, 160, 220]], [16, [217, 119, 6]],
+                   [21, [217, 119, 6]], [24, [234, 88, 12]], [28, [220, 38, 38]]]
+                : [[8, [0, 170, 255]], [13, [80, 200, 255]], [16, [255, 204, 0]],
+                   [21, [255, 204, 0]], [24, [255, 140, 0]], [28, [255, 51, 51]]];
+            return colorEscala(temp, puntos);
+        }
+
+        // Consumo del calefactor: azul a 0 W, amarillo hacia
+        // 1.000 W, naranja y rojo hacia 2.000 W o mas.
+        function colorConsumo(watios) {
+            const puntos = esTemaClaro()
+                ? [[0, [2, 132, 199]], [500, [101, 163, 13]], [1000, [217, 119, 6]],
+                   [1500, [234, 88, 12]], [2000, [220, 38, 38]]]
+                : [[0, [0, 170, 255]], [500, [150, 220, 60]], [1000, [255, 204, 0]],
+                   [1500, [255, 140, 0]], [2000, [255, 51, 51]]];
+            return colorEscala(watios, puntos);
+        }
 
         window.addEventListener("DOMContentLoaded", () => {
             document.body.setAttribute("data-theme", localStorage.getItem("solcontrol_theme") || "dark");
@@ -235,9 +289,13 @@
             const sig = actual === "dark" ? "light" : "dark";
             document.body.setAttribute("data-theme", sig);
             localStorage.setItem("solcontrol_theme", sig);
+            // Repintar para que las escalas de color usen la paleta
+            // del tema nuevo sin esperar a la siguiente lectura.
+            renderizarDispositivos(ultimaLista);
         }
 
         function renderizarDispositivos(lista) {
+            ultimaLista = lista;
             const grid = document.getElementById("grid-dispositivos");
             grid.innerHTML = lista.map(d => {
                 const esInterruptor = d.tipo === "interruptor";
@@ -281,21 +339,42 @@
                 const siguienteEstado = !estaEncendido;
                 const requiereConfirmacion = !siguienteEstado && Boolean(d.confirmar_apagar);
 
-                const bloqueMedidor = esInterruptor ? "" : `
+                // Calefactor: temperatura grande arriba con escala de
+                // color y caja de consumo debajo, tambien con escala.
+                const consumoW = (d.potencia_w !== null && d.potencia_w !== undefined)
+                    ? Number(d.potencia_w) : null;
+                const consumoTexto = consumoW !== null ? `${consumoW.toFixed(1)} W` : "-- W";
+                const colorTemp = esTemp ? colorTemperatura(valorNum) : "";
+                const colorCons = esTemp ? colorConsumo(consumoW) : "";
+
+                // La caja de consumo solo sale si hay dato de consumo;
+                // este calefactor no lo informa por DPS.
+                const bloqueMedidor = esInterruptor ? "" : (esTemp ? `
+                    ${consumoW !== null ? `
+                    <div class="sl-power-box" ${colorCons ? `style="border-color: ${colorCons};"` : ""}>
+                        <span class="sl-power-label">${d.consumo_estimado ? "CONSUMO EST." : "CONSUMO"}</span>
+                        <span class="sl-power-val" ${colorCons ? `style="color: ${colorCons};"` : ""}>${consumoTexto}</span>
+                    </div>` : ""}
+                    <div class="sl-footer">
+                        <span>${pieEtiqueta}</span>
+                        <strong>${pieValor}</strong>
+                    </div>
+                ` : `
                     <div class="sl-power-box">
                         <span class="sl-power-label">${etiqueta}</span>
-                        <span class="sl-power-val ${esTemp ? "temp" : ""}">${valorTexto}</span>
+                        <span class="sl-power-val">${valorTexto}</span>
                     </div>
                     <div class="sl-footer">
                         <span>${pieEtiqueta}</span>
                         <strong>${pieValor}</strong>
                     </div>
-                `;
+                `);
 
                 return `
                     <div class="sl-card ${esOnline ? "activo" : ""}" id="sl-${d.id}">
                         <div class="sl-top">
                             <div class="sl-icon-wrap">${d.icono}</div>
+                            ${esTemp ? `<span class="sl-temp-big" ${colorTemp ? `style="color: ${colorTemp};"` : ""}>${valorTexto}</span>` : ""}
                             <span class="sl-status ${esOnline ? "online" : ""}">${estadoTexto}</span>
                         </div>
                         <div class="sl-header-row">
